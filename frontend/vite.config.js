@@ -8,4 +8,8 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    proxy: { '/api': 'http://backend:8000' },
+    watch: { usePolling: true },
+  },
 })
