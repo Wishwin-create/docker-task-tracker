@@ -1,122 +1,137 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const API = '/api/tasks/'
+
+export default function App() {
+  const [tasks, setTasks] = useState([])
+  const [title, setTitle] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
+
+  async function loadTasks() {
+    try {
+      const res = await fetch(API)
+      if (!res.ok) throw new Error()
+      setTasks(await res.json())
+      setError('')
+    } catch {
+      setError('Could not load tasks. Is the backend running?')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadTasks()
+  }, [])
+
+  async function addTask(e) {
+    e.preventDefault()
+    if (!title.trim()) {
+      setFormError('Please enter a task title.')
+      return
+    }
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setFormError(data.title?.[0] || 'Could not add the task.')
+        return
+      }
+      setTitle('')
+      setFormError('')
+      loadTasks()
+    } catch {
+      setFormError('Could not reach the server.')
+    }
+  }
+
+  async function toggleTask(task) {
+    try {
+      const res = await fetch(`${API}${task.id}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: !task.completed }),
+      })
+      if (!res.ok) throw new Error()
+      loadTasks()
+    } catch {
+      setError('Could not update the task.')
+    }
+  }
+
+  async function deleteTask(task) {
+    if (!window.confirm(`Delete "${task.title}"?`)) return
+    try {
+      const res = await fetch(`${API}${task.id}/`, { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+      loadTasks()
+    } catch {
+      setError('Could not delete the task.')
+    }
+  }
+
+  const completed = tasks.filter((t) => t.completed).length
+  const pending = tasks.length - completed
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main className="app">
+      <header>
+        <h1>Task Tracker</h1>
+        <p className="summary">
+          {pending} pending / {completed} completed
+        </p>
+      </header>
 
-      <div className="ticks"></div>
+      <form className="add-form" onSubmit={addTask}>
+        <input
+          type="text"
+          value={title}
+          maxLength={200}
+          placeholder="Enter a task title"
+          aria-label="Task title"
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setFormError('')
+          }}
+        />
+        <button type="submit">Add task</button>
+      </form>
+      {formError && <p className="message error">{formError}</p>}
+      {error && <p className="message error">{error}</p>}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
+      {loading ? (
+        <p className="message">Loading tasks...</p>
+      ) : tasks.length === 0 ? (
+        <p className="message">No tasks yet. Add your first one above.</p>
+      ) : (
+        <ul className="task-list">
+          {tasks.map((task) => (
+            <li key={task.id} className="task">
+              <span className={task.completed ? 'title done' : 'title'}>
+                {task.title}
+              </span>
+              <span className={task.completed ? 'badge done' : 'badge'}>
+                {task.completed ? 'Completed' : 'Pending'}
+              </span>
+              <div className="actions">
+                <button className="secondary" onClick={() => toggleTask(task)}>
+                  {task.completed ? 'Reopen' : 'Complete'}
+                </button>
+                <button className="danger" onClick={() => deleteTask(task)}>
+                  Delete
+                </button>
+              </div>
             </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          ))}
+        </ul>
+      )}
+    </main>
   )
 }
-
-export default App
